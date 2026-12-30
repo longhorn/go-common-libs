@@ -17,7 +17,8 @@ func (joiners *Joiners) Join() (err error) {
 		}
 
 		if joiner.namespace == types.NamespaceMnt {
-			err := unix.Unshare(unix.CLONE_NEWNS)
+			// setns needs unshared fs attributes; CLONE_NEWNS would also copy every mount.
+			err := unix.Unshare(unix.CLONE_FS)
 			if err != nil {
 				return errors.Wrapf(err, "failed to unshare namespace: %+s", joiner.namespace)
 			}
