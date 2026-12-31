@@ -296,3 +296,28 @@ func TestExecuteRetryOnStaleNsDir(t *testing.T) {
 		assert.Greater(t, mock.GetCallCount(), goroutines, "retries should produce more calls than goroutine count")
 	})
 }
+
+func TestPrepareCommandArgsWithProcDirectories(t *testing.T) {
+	namespaces := []types.Namespace{types.NamespaceMnt, types.NamespaceIpc, types.NamespaceNet}
+
+	testCases := map[string]struct {
+		namespaceProcDirectories map[types.Namespace]string
+		expectArgs               []string
+	}{
+		"all namespaces from the proc directory": {
+			expectArgs: []string{"--mount=/proc/1/ns/mnt", "--ipc=/proc/1/ns/ipc", "--net=/proc/1/ns/net", "binary", "arg"},
+		},
+		"network namespace from the host proc directory": {
+			namespaceProcDirectories: map[types.Namespace]string{types.NamespaceNet: types.HostProcDirectory},
+			expectArgs:               []string{"--mount=/proc/1/ns/mnt", "--ipc=/proc/1/ns/ipc", "--net=/host/proc/1/ns/net", "binary", "arg"},
+		},
+	}
+	for testName, testCase := range testCases {
+		t.Run(testName, func(t *testing.T) {
+			nsexec, err := NewNamespaceExecutorWithProcDirectories(types.ProcessNone, types.ProcDirectory, namespaces, testCase.namespaceProcDirectories)
+			assert.Nil(t, err)
+
+			assert.Equal(t, testCase.expectArgs, nsexec.prepareCommandArgs("binary", []string{"arg"}, nil))
+		})
+	}
+}
